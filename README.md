@@ -35,7 +35,12 @@ Kaggle Dataset (CSV) ➔ VS Code (Local Inspection) ➔ Databricks Unity Catalog
   * gold (Aggregated business metrics)
 4. Upload raw zomato.csv into /Volumes/workspace/zomato_db/bronze/.
 
-#### Phase 3: Bronze ➔ Silver Transformation (bronze_to_silver.py)
+### Phase 3: Raw ➔ Bronze Ingestion (raw_to_bronze.py)
+1. Read raw zomato.csv from the bronze volume with multiLine=true and escape='"'.
+2. Add audit columns (ingestion_timestamp, source_file) and save as a Delta table (workspace.zomato_db.bronze_zomato).
+
+
+#### Phase 4: Bronze ➔ Silver Transformation (bronze_to_silver.py)
 
 1. Read the multi-line CSV safely using .option("header", "true").option("multiLine", "true").option("escape", '"').
 2. Standardize column names (restaurant_name, rating, votes, cost_for_two, dining_type, city).
@@ -44,7 +49,13 @@ Kaggle Dataset (CSV) ➔ VS Code (Local Inspection) ➔ Databricks Unity Catalog
 5. Drop rows with missing critical keys (restaurant_name, location) and deduplicate records.
 6. Write the cleaned dataset as an ACID-compliant Delta table (workspace.zomato_db.silver_zomato) and save to the silver volume.
 
-#### Phase 4: Silver ➔ Gold Aggregation (silver_to_gold.py)
+
+### Phase 4 (Upgrade): Bronze ➔ Silver — V2 (Production Incremental Load)
+1. Source Update: Read directly from the bronze_zomato Delta table instead of raw CSV.
+2. **Data Quality (Quarantine):** Routed 21 null/invalid records into a dedicated quarantine_zomato error table instead of dropping them.
+3. **Incremental Upsert (MERGE INTO):** Replaced full table overwrite with Delta MERGE INTO on (restaurant_name, location) to upsert 12,140 valid records incrementally.
+   
+#### Phase 5: Silver ➔ Gold Aggregation (silver_to_gold.py)
 
 1. Read from the silver_zomato Delta table.
 2. Group data by city and compute key business metrics: 
@@ -82,17 +93,9 @@ Download
 
 Show Code
 
-Hide Code
-
-Download diagram SVG
-
-ASCII
 
 zomato_databricks_medallion/
+├──raw_to_bronze.py       # Raw CSV ingestion with audit timestamps &  source metadata 
 ├── bronze_to_silver.py   # PySpark ingestion, data cleaning, schema standardization & Delta write
 ├── silver_to_gold.py     # Business aggregations & Gold Delta table creation
 └── README.md             # End-to-end documentation, architecture & troubleshooting guide
-
-Use code with caution.
-
-Copy code text to clipboard.
