@@ -1,0 +1,1 @@
+select * from workspace.zomato_db.gold_city_summary;
